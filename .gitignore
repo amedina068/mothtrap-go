@@ -1,0 +1,11 @@
+/.mothtrap-protocol/
+/contract/results/
+/contract/drivers/go-plain/bin/
+go.work
+go.work.sum
+*.test
+*.out
+*.log
+.DS_Store
+.idea/
+.vscode/

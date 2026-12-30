@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Use the Go version of the job. Without this value, Go can download another one.
+  GOTOOLCHAIN: local
+
+jobs:
+  tests:
+    name: Go ${{ matrix.go }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.25.x", "1.26.x", "1.27.x"]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: "**/go.sum"
+
+      # The tests validate the events against the JSON Schema of the pinned mothtrap-protocol tag.
+      - name: Get the pinned mothtrap-protocol tag
+        run: scripts/fetch-protocol.sh
+
+      - name: Test the SDK
+        run: go test -race ./...
+
+      # The adapter and the examples need Go 1.26. The dependencies of Gin have security fixes that need it.
+      - name: Test the adapter for Gin
+        if: matrix.go != '1.25.x'
+        working-directory: gin
+        run: go test -race ./...
+
+      - name: Test the examples and the code of the README
+        if: matrix.go != '1.25.x'
+        working-directory: examples
+        run: go test -race ./...
+
+  quality:
+    name: Format, lint, dependencies and version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          cache-dependency-path: "**/go.sum"
+
+      - name: Make sure that the core has no dependencies
+        run: scripts/check-no-dependencies.sh
+
+      - name: Make sure that the version and the CHANGELOG match
+        run: scripts/check-version.sh
+
+      - name: Make sure that each action is pinned to a commit SHA
+        run: scripts/check-action-pins.sh
+
+      - name: Check the format, go vet, staticcheck and govulncheck
+        run: scripts/lint.sh
+
+      - name: Check the code for the other operating systems
+        run: |
+          for system in darwin windows freebsd; do
+            GOOS="$system" go vet ./...
+          done

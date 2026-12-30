@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The root module has no dependencies.
+  #
+  # A new version in gin/go.mod is the oldest Gin version that an app can use. Merge an update of
+  # Gin only when the adapter needs it, or for a security fix.
+  - package-ecosystem: gomod
+    directories:
+      - /gin
+      - /examples
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      go:
+        patterns: ["*"]

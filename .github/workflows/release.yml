@@ -1,0 +1,97 @@
+# Makes the GitHub release from a tag vX.Y.Z on main. docs/RELEASING.md describes the steps.
+#
+# A Go module needs no upload. The Go module proxy reads the tag. Thus the checks of this workflow
+# run after the tag is public, and a tag must never move.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: The version matches the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tag name comes from a push. Validate it before any other use.
+      - name: Validate the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          pattern='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+          if [[ ! "$TAG" =~ $pattern ]]; then
+            echo "::error::The tag is not vX.Y.Z or vX.Y.Z-suffix."
+            exit 1
+          fi
+
+      - name: Make sure that the tag is on main
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          git fetch --no-tags --unshallow origin main
+          git merge-base --is-ancestor "$SHA" FETCH_HEAD
+
+      - name: Make sure that the adapter for Gin has the same tag
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          git fetch --no-tags origin "refs/tags/gin/$TAG"
+          if [ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$SHA" ]; then
+            echo "::error::The tag gin/$TAG is not on the commit of $TAG."
+            exit 1
+          fi
+
+      - name: Make sure that the code and the CHANGELOG have the version of the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/check-version.sh "${TAG#v}"
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  contract:
+    name: Contract
+    needs: version
+    uses: ./.github/workflows/contract.yml
+
+  release:
+    name: Make the GitHub release
+    needs: [version, ci, contract]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make the release with the section of the CHANGELOG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          scripts/check-version.sh --notes "${TAG#v}" > notes.md
+          flags=(--verify-tag --title "$TAG" --notes-file notes.md)
+          case "$TAG" in
+            *-*) flags+=(--prerelease) ;;
+          esac
+          gh release create "$TAG" "${flags[@]}"
