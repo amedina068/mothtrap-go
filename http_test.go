@@ -130,9 +130,12 @@ func TestTheHandlerWithARealServer(t *testing.T) {
 	web.Config.ErrorLog = log.New(io.Discard, "", 0)
 	web.Start()
 	defer web.Close()
+	// Each request has its own connection. If the server closes a connection that the client uses again, the client
+	// sends a GET a second time, and the second panic is a second event.
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	for path, want := range map[string]int{"/panic": 0, "/flush": 200, "/hijack": 204} {
 		status := 0
-		if response, err := http.Get(web.URL + path); err == nil {
+		if response, err := client.Get(web.URL + path); err == nil {
 			status = response.StatusCode
 			_ = response.Body.Close()
 		}

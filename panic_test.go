@@ -133,11 +133,11 @@ func TestCapturePanic(t *testing.T) {
 		var list []int
 		_ = list[len(os.Args)+5]
 	}()
-	func() {
+	withFreeStack(func() {
 		defer func() { CapturePanic(background, recover()) }()
 		var pointer *paymentError
 		_ = pointer.Code
-	}()
+	})
 	CapturePanic(background, struct{ Code int }{7})
 	func() {
 		defer func() { _ = recover() }()

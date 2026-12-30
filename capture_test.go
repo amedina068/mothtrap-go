@@ -242,7 +242,7 @@ func TestContextOfAFramework(t *testing.T) {
 	inner := NewIsolationScope(background)
 	SetTag(&frameworkContext{background, inner}, "a", "b")
 	var broken *frameworkContext
-	SetTag(broken, "global", "yes")
+	withFreeStack(func() { SetTag(broken, "global", "yes") })
 	CaptureMessage(inner, "x", LevelInfo)
 	expect(t, onlyEvent(t, memory), map[string]any{"tags.a": "b", "tags.global": "yes"})
 }
