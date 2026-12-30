@@ -223,6 +223,25 @@ func TestProjectRoot(t *testing.T) {
 	}
 }
 
+func TestAbsoluteRoot(t *testing.T) {
+	folder, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for root, want := range map[string]string{
+		"/home/ana/":        "/home/ana",
+		"/home/ana/shop/..": "/home/ana",
+		"C:/shop":           "C:/shop",
+		"/":                 "/",
+		".":                 filepath.ToSlash(folder),
+		"cmd":               filepath.ToSlash(folder) + "/cmd",
+	} {
+		if got := absoluteRoot(root); got != want {
+			t.Errorf("%s gives %q, want %q", root, got, want)
+		}
+	}
+}
+
 func TestAFileWithNoModule(t *testing.T) {
 	root := t.TempDir()
 	folder := filepath.Join(root, "cmd", "tool")

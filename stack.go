@@ -42,13 +42,24 @@ type stackBuilder struct {
 func newStackBuilder(o *Options, build *buildInfo) *stackBuilder {
 	builder := &stackBuilder{build: build, contextLines: o.ContextLines}
 	if o.ProjectRoot != "" {
-		if root, err := filepath.Abs(o.ProjectRoot); err == nil {
-			builder.root = strings.TrimSuffix(filepath.ToSlash(root), "/") + "/"
-		}
+		builder.root = strings.TrimSuffix(absoluteRoot(o.ProjectRoot), "/") + "/"
 	}
 	builder.include = inAppRules(o.InAppInclude)
 	builder.exclude = inAppRules(o.InAppExclude)
 	return builder
+}
+
+// absoluteRoot gives the full path of the option ProjectRoot, with slashes. The folder can be one of the
+// computer that built the program. So a full path of another operating system stays as it is.
+func absoluteRoot(root string) string {
+	if isAbsolute(root) {
+		return path.Clean(filepath.ToSlash(root))
+	}
+	full, err := filepath.Abs(root)
+	if err != nil {
+		return path.Clean(filepath.ToSlash(root))
+	}
+	return filepath.ToSlash(full)
 }
 
 // callers reads the stack of the goroutine, with the newest call first.
