@@ -8,7 +8,7 @@ require (
 	github.com/amedina068/mothtrap-go/gin v0.1.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/labstack/echo/v4 v4.16.0
+	github.com/labstack/echo/v4 v4.16.6
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 )
 
