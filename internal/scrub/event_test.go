@@ -391,7 +391,7 @@ func TestAWalkThatFailsKeepsTheFacts(t *testing.T) {
 	expectPanics(t)
 	// A nil Scrubber has no rules, so the walk stops with a panic.
 	var none *Scrubber
-	none.Event(event)
+	withFreeStack(func() { none.Event(event) })
 	expected := fields{
 		"level": "error", "timestamp": "2026-12-28T10:00:00Z", "release": "1.0", "message": fields{"formatted": filtered},
 	}

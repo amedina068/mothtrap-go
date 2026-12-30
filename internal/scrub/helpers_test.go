@@ -103,3 +103,16 @@ func sdk(text string) string { return message(New(Options{}), text) }
 
 // long is a text of random letters and digits.
 var long = strings.Repeat("a1B2c3D4e5F6g7H8i9J0", 3)
+
+// withFreeStack calls a function that uses a nil pointer. The large variable makes the stack of the goroutine grow.
+//
+// On some computers with Windows, a nil pointer needs more stack than Go keeps for it, and the process stops:
+// https://github.com/golang/go/issues/81238.
+//
+//go:noinline
+func withFreeStack(function func()) byte {
+	var space [64 << 10]byte
+	space[len(os.Args)] = 1
+	function()
+	return space[len(os.Args)]
+}
